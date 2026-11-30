@@ -117,7 +117,7 @@ Item {
         MouseArea {
             id: searchMouse
             anchors.fill: parent
-            onClicked: app.pushMain(Qt.resolvedUrl("GeocodePage.qml"))
+            onClicked: searchOverlay.show("")
         }
     }
 

@@ -55,6 +55,7 @@ PageEmptyPL {
     Navigator { id: navigator }
     NorthArrow { id: northArrow }
     SearchBar { id: searchBar }
+    SearchOverlay { id: searchOverlay }
     Notification { id: notification }
     InfoPanel { id: infoPanel }
     PlaceButtons { id: placeButtons }
@@ -79,7 +80,9 @@ PageEmptyPL {
     }
 
     function goBack() {
-        if (offlineState.picking) {
+        if (searchOverlay.open) {
+            searchOverlay.close();
+        } else if (offlineState.picking) {
             offlinePicker.close(false);
         } else if (reportSheet.open) {
             reportSheet.open = false;
