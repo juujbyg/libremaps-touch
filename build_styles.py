@@ -6,6 +6,7 @@ Output: JSON files for Pure Maps' maps/ directory with the style embedded
 (style_json) plus style_gui so the navigation UI is themed to match.
 """
 import copy
+import os
 import json
 
 BASE = "styles/bright.json"
@@ -279,6 +280,7 @@ def build(mode):
         if layer["id"].startswith("poi_"):
             layer["minzoom"] = max(layer.get("minzoom", 0), 16.5)
     add_osm_detail(style, mode)
+    highways(style, mode)
     style["name"] = "Waze " + mode
     return style
 
@@ -368,6 +370,89 @@ def add_osm_detail(style, mode):
         "layout": {"line-join": "round"},
         "paint": {"line-color": MUNICIPAL[mode], "line-dasharray": [3, 2],
                   "line-width": zoom_curve((10, 0.6), (14, 1.2), kind=("linear",))}})
+
+
+# Motorways and trunk roads at night. "glow": gold with a soft halo,
+# "twotone": crisp orange edge, gold road and a light centre line when close,
+# "calm": muted sand with a dark outline. All thinner when zoomed out.
+# Motorways and trunk roads at night: a gold road with a soft glow on open
+# road, a dark edge on bridges so overpasses read as on top, faded tunnels
+# without the stock dashed casings, and lighter, thinner slip roads.
+# LM_HIGHWAYS=off builds the old flat amber look for comparisons.
+HIGHWAY_GOLD = {"motorway": "#f2b552", "trunk": "#e2aa58", "link": "#f0c47a"}
+HIGHWAY_EDGE = "#0b1420"
+HIGHWAY_TUNNEL = "#ecc78a"
+HIGHWAY_SHINE = "#ffe6ad"
+CORE = {"motorway": ((5, 0.6), (8, 1.4), (10, 2.4), (12, 3.8), (14, 6.5), (16, 10.5), (18, 16), (20, 25)),
+        "trunk": ((5, 0.5), (8, 1.2), (10, 2.0), (12, 3.2), (14, 5.6), (16, 9), (18, 14), (20, 21)),
+        "link": ((12.5, 0), (13, 1.6), (14, 2.8), (16, 5), (18, 8), (20, 12))}
+
+
+def _widen(stops, add):
+    return tuple((z, w + (add(z) if w > 0 else 0)) for z, w in stops)
+
+
+def _is_highway(layer):
+    i = layer["id"]
+    return (layer["type"] == "line" and layer.get("source-layer") == "transportation"
+            and i.startswith(("highway-", "bridge-", "tunnel-"))
+            and ("motorway" in i or i in ("highway-trunk", "highway-trunk-casing")))
+
+
+def highways(style, mode):
+    if mode != "night" or os.environ.get("LM_HIGHWAYS") == "off":
+        return
+    layers = style["layers"]
+    before, after = [], []      # (layer id, new layer) to insert around it
+    for l in layers:
+        if not _is_highway(l):
+            continue
+        i = l["id"]
+        kind = "link" if "link" in i else ("trunk" if "trunk" in i else "motorway")
+        core = CORE[kind]
+        p = l.setdefault("paint", {})
+        p.pop("line-dasharray", None)
+        p.pop("line-blur", None)
+        if i.startswith("tunnel-"):
+            # faded and narrower, so it reads as underground, not as mud
+            if i.endswith("casing"):
+                p["line-opacity"] = 0
+            else:
+                p["line-color"] = HIGHWAY_TUNNEL
+                p["line-width"] = zoom_curve(*((z, w * 0.75) for z, w in core))
+                p["line-opacity"] = 0.55
+            continue
+        if i.endswith("casing"):
+            # a thin dark edge keeps parallel carriageways apart
+            p["line-color"] = HIGHWAY_EDGE
+            p["line-opacity"] = 1
+            p["line-width"] = zoom_curve(*_widen(core, lambda z: 0.8 if z < 12 else 1.6 if z < 15 else 2.6 if z < 18 else 4))
+            if not i.startswith("bridge-"):
+                glow = copy.deepcopy(l)
+                glow["id"] = i.replace("casing", "glow")
+                glow["minzoom"] = max(l.get("minzoom", 0), 9)
+                glow["paint"] = {
+                    "line-color": HIGHWAY_GOLD[kind],
+                    "line-opacity": 0.32 if kind != "link" else 0.2,
+                    "line-width": zoom_curve(*_widen(core, lambda z: 4 if z < 12 else 7 if z < 16 else 12)),
+                    "line-blur": zoom_curve((9, 2), (12, 3), (16, 5), (20, 8))}
+                before.append((i, glow))
+        else:
+            p["line-color"] = HIGHWAY_GOLD[kind]
+            p["line-width"] = zoom_curve(*core)
+            p["line-opacity"] = 1
+            if kind != "link":
+                shine = copy.deepcopy(l)
+                shine["id"] = i + "-shine"
+                shine["minzoom"] = max(l.get("minzoom", 0), 13)
+                shine["paint"] = {"line-color": HIGHWAY_SHINE,
+                                  "line-opacity": zoom_curve((13, 0), (14, 0.5), kind=("linear",)),
+                                  "line-width": zoom_curve(*((z, w * 0.3) for z, w in core))}
+                after.append((i, shine))
+    for ref, layer in before:
+        layers.insert([x["id"] for x in layers].index(ref), layer)
+    for ref, layer in after:
+        layers.insert([x["id"] for x in layers].index(ref) + 1, layer)
 
 
 def meta(mode, style):

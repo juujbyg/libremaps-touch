@@ -44,7 +44,11 @@ QtObject {
         var orig = {}, roads = [], hide = [];
         for (var i = 0; i < layers.length; i++) {
             var l = layers[i], id = l.id || "";
-            if (l.type === "line" && l["source-layer"] === "transportation" &&
+            if (l.type === "line" && /-(glow|shine)$/.test(id)) {
+                // the night map's motorway glow and centre stripe: off while driving
+                hide.push(id);
+                orig[id] = {layout: {"visibility": (l.layout || {}).visibility || "visible"}};
+            } else if (l.type === "line" && l["source-layer"] === "transportation" &&
                 /^(highway|bridge|tunnel)-/.test(id) &&
                 !/(path|track|railway|pier|ferry|cablecar|area)/.test(id)) {
                 var kind = /casing/.test(id) ? "casing" :
