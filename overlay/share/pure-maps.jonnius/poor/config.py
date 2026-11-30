@@ -56,7 +56,10 @@ DEFAULTS = {
     "route_page_show_destinations_help": True,
     # "always", "navigating" or "never".
     "keep_alive": "navigating",
-    "keep_alive_background": "never",
+    # LibreMaps: keep the GPS on while navigating with the screen off or another
+    # app in front, or directions freeze until the app comes back
+    "keep_alive_background": "navigating",
+    "libremaps_bg_nav": False,  # older saved "never" switched once (_migrate)
     # "none", "car", "bicycle", "foot"
     "last_position": [],
     "map_matching_when_idle": "none",
@@ -214,6 +217,12 @@ class ConfigurationStore(poor.AttrDict):
         if version < (1, 10):
             for k in ["basemap", "geocoder", "guide", "router"]:
                 if k in values: del values[k]
+        # LibreMaps: "never" was Pure Maps' default, which left navigation without
+        # positions in the background; switch it once, then respect the user's choice
+        if not values.get("libremaps_bg_nav"):
+            if values.get("keep_alive_background", "never") == "never":
+                values["keep_alive_background"] = "navigating"
+            values["libremaps_bg_nav"] = True
         return values
 
     def read(self, path=None):

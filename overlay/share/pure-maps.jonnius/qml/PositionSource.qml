@@ -28,7 +28,11 @@ PM.PositionSource {
     // If application is no longer active, turn positioning off immediately
     // if we already have a lock, otherwise keep trying for a couple minutes
     // and give up if we still don't gain that lock.
-    active: app.running || (!accurate && waitForLock)
+    // LibreMaps: except while "Prevent sleep" applies (by default: navigating),
+    // so directions keep going with the screen off or another app in front.
+    // Lomiri keeps an app with a location session running, so it isn't paused.
+    active: (app.running || app.keepAliveBackground || (!accurate && waitForLock)) && !_restart
+    property bool _restart: false
     mapMatchingMode: {
             if (app.mapMatchingMode == "none") return 0;
             else if (app.mapMatchingMode == "car") return 1;
@@ -48,6 +52,28 @@ PM.PositionSource {
     property bool waitForLock: false
 
     // properties used for implementation details
+    // LibreMaps: Lomiri's position plugin (lomiri-location-service,
+    // core_geo_position_info_source.cpp) stops updates by itself when the app
+    // goes Inactive and starts them again only when it comes back. It doesn't
+    // block a new start, so while we still want positions, switch off and on
+    // once it has paused them.
+    property var _stateWatch: Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (!app.running && gps.active) gps._restartTimer.restart();
+        }
+    }
+    property var _restartTimer: Timer {
+        interval: 1000
+        repeat: false
+        onTriggered: {
+            if (app.running || !gps.active) return;
+            gps._restart = true;
+            gps._restart = false;
+            console.log("LibreMaps: positioning restarted in the background");
+        }
+    }
+
     property var _timer: Timer {
         interval: 180000
         repeat: false
