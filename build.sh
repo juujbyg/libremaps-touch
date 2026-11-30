@@ -19,6 +19,9 @@ rsync -a --remove-source-files build/pkg/share/$OLD/ build/pkg/share/$NEW/ 2>/de
 # the patched binary loads translations/$NEW-<locale>.qm: those come from
 # overlay (i18n/build.py) and include Pure Maps' own strings, so drop the old ones
 rm -f build/pkg/share/$NEW/translations/$OLD-*.qm
+# Pure Maps' unused icons: nothing loads them, and they carry the original
+# designer's home folder from the drawing program
+rm -rf build/pkg/share/$NEW/qml/icons/unused
 python3 -I - <<PY
 import pathlib
 p = pathlib.Path("build/pkg/lib/aarch64-linux-gnu/bin/pure-maps")
