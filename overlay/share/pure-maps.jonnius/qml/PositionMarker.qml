@@ -64,6 +64,11 @@ Item {
         onReadyChanged: marker.updateVisibility()
         onPositionUpdated: {
             if (!gps.coordinateValid) return;
+            if (driveCamera.active) {
+                // DriveCamera draws the car between fixes
+                marker.position = QtPositioning.coordinate(gps.coordinate.latitude, gps.coordinate.longitude);
+                return;
+            }
             if (!positionShown || !marker._animatePosition) {
                 positionShown = QtPositioning.coordinate(gps.coordinate.latitude, gps.coordinate.longitude);
                 marker.position = QtPositioning.coordinate(gps.coordinate.latitude, gps.coordinate.longitude);
@@ -108,7 +113,7 @@ Item {
     onPositionShownChanged: {
         if (!positionShown) return;
         map.updateSourcePoint(marker.source, marker.positionShown);
-        marker.updateUncertainty();
+        if (!driveCamera.active) marker.updateUncertainty();
     }
 
     function configureLayers() {
@@ -125,6 +130,7 @@ Item {
         map.setLayoutProperty(marker.layers.moving, "icon-image", marker.images.moving);
         map.setLayoutProperty(marker.layers.moving, "icon-rotation-alignment", "map");
         map.setLayoutProperty(marker.layers.moving, "icon-size", 1 * map.mapToQtPixelRatio / map.devicePixelRatio );
+        map.setPaintProperty(marker.layers.moving, "icon-opacity", marker.overlaid ? 0 : 1);
         // set the layer immediately in accordence with the direction availibility.
         // there seems to be a corner case in interaction with mapbox-gl qml when the layer
         // visibility is changed in two consecutive calls before the changes are applied by
@@ -170,6 +176,13 @@ Item {
     }
 
     // the pin shows while browsing; the arrow takes over only when navigating or following
+    // DriveCamera's car drawn over the map: hide the map's own arrow
+    property bool overlaid: false
+    function setOverlaid(on) {
+        overlaid = on;
+        map.setPaintProperty(marker.layers.moving, "icon-opacity", on ? 0 : 1);
+    }
+
     function wantArrow() {
         return map.direction !== undefined &&
                 (app.mode === modes.navigate || app.mode === modes.followMe || app.mode === modes.navigatePost);
@@ -186,7 +199,7 @@ Item {
             marker.directionVisible = false;
         }
         // the navigation arrow points where the phone is heading
-        if (marker.directionVisible)
+        if (marker.directionVisible && !driveCamera.active)
             map.setLayoutProperty(marker.layers.moving, "icon-rotate", map.direction);
     }
 

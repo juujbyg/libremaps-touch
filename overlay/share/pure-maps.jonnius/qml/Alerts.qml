@@ -46,6 +46,15 @@ Item {
     property real _lastLat: 0
     property real _lastLon: 0
     property real _lastTime: 0
+    property string _sayText: ""
+    property real _beepedAt: 0
+
+    Timer {
+        // after the chime
+        id: sayLater
+        interval: 750
+        onTriggered: navigator.say(alerts._sayText)
+    }
 
     Component.onCompleted: {
         py.setHandler("alerts.updated", function(list, err) {
@@ -263,7 +272,20 @@ Item {
             setNext(best, Math.max(0, bestD));
             if (!_spoken[best.id]) {
                 _spoken[best.id] = true;
-                navigator.say(spoken(best));
+                // Waze-style: a chime, then the words
+                app.playChime("alert");
+                _sayText = spoken(best);
+                sayLater.restart();
+            }
+            // nearing a camera faster than its limit: beep every few seconds
+            if (best.type === "camera_fixed" && bestD < 400) {
+                var lim = best.maxspeed > 0 ? best.maxspeed :
+                          (roadWatch.limit > 0 ? roadWatch.limit * 3.6 : 0);
+                var kmh = gps.speedValid ? gps.speed * 3.6 : 0;
+                if (lim > 0 && kmh > lim + 2 && Date.now() - _beepedAt > 4000) {
+                    _beepedAt = Date.now();
+                    app.playChime("speeding");
+                }
             }
         } else {
             setNext(null, -1);

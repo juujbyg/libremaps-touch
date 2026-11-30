@@ -49,6 +49,9 @@ from poor import offline_route
 from poor import offline_search
 from poor import alerts
 from poor import placeinfo
+from poor import routefix
+from poor import cameras
+from poor import chimes
 from poor.attrdict import AttrDict
 from poor.config import ConfigurationStore
 conf = ConfigurationStore()

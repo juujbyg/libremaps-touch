@@ -6,7 +6,8 @@ LibreMaps is free software under the GNU General Public License, version 3 or la
 comes from OpenStreetMap contributors (ODbL) and is credited on the map
 ("Map credits" in the menu). poor/autobahn_cells.json, the list of areas each German motorway
 passes through, is derived from OpenStreetMap data (ODbL, (c) OpenStreetMap contributors) by
-tools/autobahn_cells.py.
+tools/autobahn_cells.py. poor/cameras_es.json, Spain's fixed speed cameras, is OpenStreetMap
+data (ODbL, (c) OpenStreetMap contributors) taken by tools/camera_seed.py.
 
 Pure Maps 3.5.0
   Copyright Osmo Salomaa, Rinigus and contributors

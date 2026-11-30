@@ -135,6 +135,7 @@ MapboxMap {
     }
 
     Behavior on bearing {
+        enabled: !driveCamera.active
         RotationAnimation {
             direction: RotationAnimation.Shortest
             duration: map.ready ? 500 : 0
@@ -143,6 +144,7 @@ MapboxMap {
     }
 
     Behavior on center {
+        enabled: !driveCamera.active
         CoordinateAnimation {
             duration: animationTime
             easing.type: app.mode === modes.explore || app.mode === modes.exploreRoute ? Easing.InOutQuad : Easing.Linear
@@ -170,6 +172,36 @@ MapboxMap {
     }
 
     PositionMarker { id: positionMarker }
+    DriveCamera { id: driveCamera }
+    DriveStyle { id: driveStyle }
+    property alias driveCam: driveCamera
+    property alias driveLook: driveStyle
+    property alias posMarker: positionMarker
+
+    // Waze-style: while the map follows you, the car stays put on the screen
+    // and the map moves under it. Drawn here and not as a map symbol, which
+    // MapLibre fades in again each time its position changes (30 times a second).
+    Image {
+        id: carArrow
+        readonly property real size: Math.round(styler.themePaddingMedium * 5)
+        visible: driveCamera.active && map.autoCenter && positionMarker.directionVisible
+        source: Qt.resolvedUrl(app.getIcon("icons/position/position-direction-arrow-" + app.conf.arrowColor, true))
+        sourceSize.width: size
+        sourceSize.height: size
+        width: size
+        height: size
+        smooth: true
+        x: map.width * (map.margins.x + map.margins.width / 2) - width / 2
+        y: map.height * (1 - map.margins.y - map.margins.height / 2) - height / 2
+        rotation: map.autoRotate ? 0 : driveCamera.bearing - map.bearing
+        // lie flat a little, like the tilted map
+        transform: Scale {
+            origin.x: carArrow.width / 2
+            origin.y: carArrow.height / 2
+            yScale: 1 - 0.35 * Math.sin(map.pitch * Math.PI / 180)
+        }
+        onVisibleChanged: positionMarker.setOverlaid(visible)
+    }
 
     Timer {
         // map view mode switch timer
@@ -273,7 +305,8 @@ MapboxMap {
     Connections {
         target: gps
         onPositionUpdated: {
-            map.autoCenter && map.centerOnPosition();
+            // while following, DriveCamera moves the map smoothly
+            map.autoCenter && !driveCamera.active && map.centerOnPosition();
         }
     }
 
@@ -345,12 +378,14 @@ MapboxMap {
 
     onAutoRotateChanged: {
         // Update map rotation to match travel direction.
-        map.bearing = map.autoRotate && map.direction ? map.direction : 0;
+        if (!(driveCamera.active && map.autoRotate))
+            map.bearing = map.autoRotate && map.direction ? map.direction : 0;
         map.updateMargins();
     }
 
     onDirectionChanged: {
         // Update map rotation to match travel direction.
+        if (driveCamera.active) return;
         var direction = map.direction || 0;
         if (map.autoRotate && Math.abs(direction - map.bearing) > 10)
             map.bearing = direction;
@@ -712,6 +747,7 @@ MapboxMap {
         positionMarker.initIcons();
         positionMarker.configureLayers();
         if (typeof alertWatch !== "undefined" && alertWatch) alertWatch.initMap();
+        driveStyle.styleLoaded();
     }
 
     function _updateLocationsAddPoint(l, name, symbol) {

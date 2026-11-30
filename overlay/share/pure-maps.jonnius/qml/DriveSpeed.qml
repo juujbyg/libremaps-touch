@@ -31,6 +31,14 @@ Item {
     // street limit in m/s, when the map matching source knows it
     property real limit: (gps.streetSpeedLimit != null && gps.streetSpeedLimit > 0) ? gps.streetSpeedLimit : roadWatch.limit
     property bool over: limit > 0 && gps.speed > limit*1.03
+    // Waze-style: one beep when going over the limit (not again for 30 s)
+    property real _beepedAt: 0
+    onOverChanged: {
+        if (over && visible && Date.now() - _beepedAt > 30000) {
+            _beepedAt = Date.now();
+            app.playChime("speeding");
+        }
+    }
     property real factor: (app.conf.units === "american" || app.conf.units === "british") ? 2.23694 : 3.6
 
     Rectangle {

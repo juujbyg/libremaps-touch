@@ -22,7 +22,19 @@ Osmo Salomaa and contributors, and of its Ubuntu Touch port by Jonatan Hatakeyam
   opening hours and fuel prices (`poor/placeinfo.py`, `poor/fuelprices.py`), and Light, Dark and
   Auto themes. Fuel prices come from each country's open data: Spain, France, Italy, Portugal,
   Austria, Slovenia and Mexico so far
-- Speed limits and fixed speed cameras from OpenStreetMap (`qml/RoadWatch.qml`)
+- Smooth driving like Waze (`qml/DriveCamera.qml`): about 30 times a second the car is moved
+  along the route between GPS fixes, kept on the route line, and the map turns with the road;
+  it stops redrawing when the car stands still. While navigating the roads turn plain and the
+  route as wide as a road, and shops and bus stops are hidden (`qml/DriveStyle.qml`)
+- Clearer turn instructions (`poor/routefix.py`): Valhalla names a turn after the first piece of
+  road it enters, so a 40 m stretch in the middle of a junction could make a straight road read
+  "Bear left onto Glorieta de Emilio Castelar". Each instruction is now named after the road
+  actually driven, bends at a real fork get a fork arrow, and bends where there is nothing else
+  to take are dropped
+- Speed limits and fixed speed cameras from OpenStreetMap (`qml/RoadWatch.qml`,
+  `poor/cameras.py`). Cameras are kept on the phone for a month and Spain's ship with the app, so
+  they work when Overpass is down and with no connection. A chime comes before each spoken
+  warning, and a beep when going over the limit or nearing a camera too fast (`poor/chimes.py`)
 - Traffic alerts: official incidents from Spain (DGT), France (Bison Futé) and Germany (Autobahn
   API), and police, accidents, hazards,
   closed roads, jams and mobile cameras reported by other drivers through Nostr relays
@@ -37,8 +49,10 @@ Osmo Salomaa and contributors, and of its Ubuntu Touch port by Jonatan Hatakeyam
 These are contacted only when you use the feature that needs them:
 OpenFreeMap (map tiles and offline downloads), Photon (search and places nearby),
 Nominatim at openstreetmap.org (place details, names of saved areas, and places nearby when Photon
-finds nothing), Valhalla at openstreetmap.de (routes and speed limits), Transitous (public
-transport), Overpass (speed cameras, places nearby and opening hours), Spain's Ministry for
+finds nothing), Valhalla at openstreetmap.de (routes, the roads along them for clearer
+instructions, and speed limits), Transitous (public transport), Overpass (speed cameras by area
+of about 25 km, at most once a month per area and never for Spain until the shipped list is a
+month old; places nearby and opening hours), Spain's Ministry for
 Ecological Transition (fuel prices, one province at a time), ipwho.is (rough position before the
 first GPS fix), the DGT's open data feed at nap.dgt.es (official traffic incidents in Spain) and the
 Nostr relays relay.damus.io, nos.lol, relay.primal.net and offchain.pub (drivers' reports, read by

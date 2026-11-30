@@ -3,11 +3,13 @@
  * Road watch: open-data helpers for driving, from OpenStreetMap via Overpass.
  *  - the speed limit of the road you are on, from Valhalla (feeds the speed
  *    bubble and sign; only where OpenStreetMap has a maxspeed tag)
- *  - fixed speed cameras along the planned route (Alerts.qml shows them on
- *    the map and warns before each one)
+ *  - fixed speed cameras along the planned route, or around you when
+ *    driving without one (poor/cameras.py; Alerts.qml shows them on the
+ *    map and warns before each one)
  *
  * The current position (to Valhalla, for the limit) and the route outline
- * (to Overpass, for cameras) are sent to public OpenStreetMap servers, only
+ * (to Overpass, for cameras, by quarter-degree area; none for Spain's
+ * shipped list until it is a month old) are sent to public OpenStreetMap servers, only
  * while navigating or following. Switch off in Preferences ("Road alerts").
  *
  * This program is free software: you can redistribute it and/or modify
@@ -25,10 +27,6 @@ Item {
     property real limit: 0
     property var  cameras: []          // [{lat, lon, maxspeed}], maxspeed in km/h or 0
     property string valhalla: "https://valhalla1.openstreetmap.de/trace_attributes"
-    // public Overpass servers are slow and flaky; try them in turn
-    property var servers: ["https://overpass.kumi.systems/api/interpreter",
-                           "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-                           "https://overpass-api.de/api/interpreter"]
 
     property bool _driving: app.conf.roadAlerts && gps.coordinateValid &&
                             (app.mode === modes.navigate || app.mode === modes.followMe)
@@ -74,44 +72,87 @@ Item {
         x.send(JSON.stringify(body));
     }
 
-    // --- speed cameras along the route ---
+    // --- speed cameras: along the route, or around us when driving without one ---
+    // poor/cameras.py keeps them on the phone (and ships Spain's), so they
+    // show even when the public Overpass servers fail
     Connections {
         target: app.navigator
         onRouteChanged: routeDelay.restart()
     }
     Timer { id: routeDelay; interval: 1500; onTriggered: watch.fetchCameras() }
 
+    Component.onCompleted: {
+        py.setHandler("cameras.ready", function(key, list) {
+            if (key !== watch._routeKey) return;   // an older request
+            watch.setCameras(list || []);
+        });
+    }
+
+    // following without a route: cameras within a few km, again after moving on
+    Timer {
+        interval: 20000
+        repeat: true
+        triggeredOnStart: true
+        running: watch._driving && !(app.navigator.route && app.navigator.route.length > 1)
+        onTriggered: {
+            var c = gps.coordinate;
+            if (watch._camLat && watch.dist(c.latitude, c.longitude, watch._camLat, watch._camLon) < 3000) return;
+            watch._camLat = c.latitude;
+            watch._camLon = c.longitude;
+            var d = 0.05;
+            watch._routeKey = "around:" + c.latitude.toFixed(3) + "," + c.longitude.toFixed(3);
+            py.call("poor.cameras.request", [watch._routeKey,
+                [[c.longitude, c.latitude], [c.longitude - d, c.latitude - d], [c.longitude + d, c.latitude + d],
+                 [c.longitude - d, c.latitude + d], [c.longitude + d, c.latitude - d]]], null);
+        }
+    }
+    property real _camLat: 0
+    property real _camLon: 0
+    property bool _onRoute: false
+    property var  _routeBox: [0, 0, 0, 0]
+
     function fetchCameras() {
         var r = app.navigator.route;
-        if (!app.conf.roadAlerts || !r || r.length < 2) { cameras = []; return; }
-        var s = 90, w = 180, n = -90, e = -180;
-        for (var i = 0; i < r.length; ++i) {
-            s = Math.min(s, r[i].latitude); n = Math.max(n, r[i].latitude);
-            w = Math.min(w, r[i].longitude); e = Math.max(e, r[i].longitude);
+        if (!app.conf.roadAlerts || !r || r.length < 2) {
+            cameras = []; _routeKey = ""; _camLat = 0; _onRoute = false;
+            return;
         }
-        var key = [s, w, n, e].map(function(v) { return v.toFixed(3); }).join(",");
+        // a point every ~300 m along the route (cells are padded around each)
+        var pts = [[r[0].longitude, r[0].latitude]], last = 0, along = 0;
+        var bb = [r[0].latitude, r[0].longitude, r[0].latitude, r[0].longitude];
+        for (var i = 1; i < r.length; ++i) {
+            bb = [Math.min(bb[0], r[i].latitude), Math.min(bb[1], r[i].longitude),
+                  Math.max(bb[2], r[i].latitude), Math.max(bb[3], r[i].longitude)];
+            along += dist(r[i-1].latitude, r[i-1].longitude, r[i].latitude, r[i].longitude);
+            if (along - last >= 300 || i === r.length - 1) {
+                pts.push([r[i].longitude, r[i].latitude]);
+                last = along;
+            }
+        }
+        var key = "route:" + pts.length + ":" + pts[0][0].toFixed(4) + "," + pts[pts.length-1][1].toFixed(4);
         if (key === _routeKey) return;
         _routeKey = key;
-        var pad = 0.002;
-        var q = '[out:json][timeout:25];(node["highway"="speed_camera"](%1,%2,%3,%4);' +
-                'node["enforcement"="maxspeed"](%1,%2,%3,%4););out;';
-        q = q.arg(s - pad).arg(w - pad).arg(n + pad).arg(e + pad);
-        request(q, function(res) {
-            var found = [];
-            for (var i = 0; res.elements && i < res.elements.length; ++i) {
-                var c = res.elements[i];
-                if (c.lat === undefined) continue;
-                if (distanceToRoute(c.lat, c.lon) >= 40) continue;
-                var dup = false;
-                for (var j = 0; j < found.length; ++j)
-                    if (dist(c.lat, c.lon, found[j].lat, found[j].lon) < 25) { dup = true; break; }
-                var ms = c.tags && c.tags.maxspeed ? parseInt(c.tags.maxspeed) : 0;
-                if (!dup) found.push({lat: c.lat, lon: c.lon, maxspeed: ms > 0 && ms < 200 ? ms : 0});
-            }
-            watch.cameras = found;
-            if (found.length > 0)
-                app.notification.flash(app.tr("%1 speed cameras on this route").arg(found.length), "cams", 6);
-        }, 45000);
+        _onRoute = true;
+        _routeBox = [bb[0] - 0.001, bb[1] - 0.001, bb[2] + 0.001, bb[3] + 0.001];
+        py.call("poor.cameras.request", [key, pts], null);
+    }
+
+    function setCameras(list) {
+        var found = [], route = _onRoute;
+        for (var i = 0; i < list.length; ++i) {
+            var c = list[i];
+            if (route && (c[0] < _routeBox[0] || c[1] < _routeBox[1] ||
+                          c[0] > _routeBox[2] || c[1] > _routeBox[3])) continue;
+            if (route && distanceToRoute(c[0], c[1]) >= 40) continue;
+            var dup = false;
+            for (var j = 0; j < found.length; ++j)
+                if (dist(c[0], c[1], found[j].lat, found[j].lon) < 25) { dup = true; break; }
+            if (!dup) found.push({lat: c[0], lon: c[1], maxspeed: c[2] || 0});
+        }
+        var before = cameras.length;
+        cameras = found;
+        if (route && found.length > 0 && found.length !== before)
+            app.notification.flash(app.tr("%1 speed cameras on this route").arg(found.length), "cams", 6);
     }
 
     function distanceToRoute(lat, lon) {
@@ -129,21 +170,5 @@ Item {
         var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
                 Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
         return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function request(query, onDone, timeoutMs, idx) {
-        idx = idx || 0;
-        if (idx >= servers.length) { console.log("RoadWatch: all Overpass servers failed"); return; }
-        var x = new XMLHttpRequest();
-        x.timeout = timeoutMs || 40000;
-        x.onreadystatechange = function() {
-            if (x.readyState !== XMLHttpRequest.DONE) return;
-            if (x.status !== 200) { watch.request(query, onDone, timeoutMs, idx + 1); return; }
-            try { onDone(JSON.parse(x.responseText)); }
-            catch (e) { console.log("RoadWatch: bad reply: " + e); }
-        };
-        x.open("POST", servers[idx]);
-        x.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        x.send("data=" + encodeURIComponent(query));
     }
 }

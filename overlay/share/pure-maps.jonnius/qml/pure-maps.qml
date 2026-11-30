@@ -234,6 +234,23 @@ ApplicationWindowPL {
         sound.play();
     }
 
+    // LibreMaps: a short alert sound (poor/chimes.py), muted with the voice,
+    // never cutting a voice prompt that is playing
+    property var chimes: ({})
+    function playChime(name) {
+        if (!app.conf.voiceNavigation) return;
+        if (sound.playbackState === Audio.PlayingState) return;
+        if (app.chimes[name]) {
+            app.play(app.chimes[name]);
+            return;
+        }
+        py.call("poor.chimes.ensure", [], function(c) {
+            app.chimes = c || {};
+            if (app.chimes[name] && sound.playbackState !== Audio.PlayingState)
+                app.play(app.chimes[name]);
+        });
+    }
+
     function push(pagefile, options) {
         return app.pages.push(pagefile, options);
     }

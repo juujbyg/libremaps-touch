@@ -20,6 +20,7 @@ LibreMaps router: one place to choose how you travel.
 Only the start and end points of the trip are sent to those servers.
 """
 
+import concurrent.futures
 import copy
 import datetime
 import json
@@ -35,6 +36,9 @@ CONF_DEFAULTS = {
 }
 
 VALHALLA = "https://valhalla1.openstreetmap.de/route"
+TRACE = "https://valhalla1.openstreetmap.de/trace_attributes"
+TRACE_ATTRIBUTES = ["edge.names", "edge.length", "edge.begin_shape_index", "edge.end_shape_index",
+                    "node.intersecting_edge.begin_heading", "node.intersecting_edge.driveability"]
 TRANSITOUS = "https://api.transitous.org/api/v5/plan"
 USER_AGENT = "LibreMaps/0.1 (open source Ubuntu Touch maps; https://github.com/juujbyg)"
 
@@ -189,9 +193,12 @@ def route_valhalla(locations, params, costing):
     key = VALHALLA + "_" + body
     with poor.util.silent(KeyError):
         return copy.deepcopy(cache[key])
-    result = poor.AttrDict(poor.http.post_json(
+    raw = poor.http.post_json(
         VALHALLA, body=body, headers={"Content-Type": "application/json",
-                                      "User-Agent": USER_AGENT}))
+                                      "User-Agent": USER_AGENT})
+    if costing in ("auto", "taxi", "bus", "motor_scooter"):
+        refine_trips(raw, costing)
+    result = poor.AttrDict(raw)
     out = parse_trip(result.trip, locations, costing)
     if want_alternatives:
         routes = [out]
@@ -208,6 +215,39 @@ def route_valhalla(locations, params, costing):
     return out
 
 
+def refine_trips(raw, costing):
+    """Name maneuvers after the road really driven and drop bends that are
+    no choice (poor/routefix.py). Needs the edges of each leg, one
+    trace_attributes request per leg, all at once; any failure keeps
+    Valhalla's maneuvers as they are."""
+    legs = []
+    for trip in [raw.get("trip")] + [a.get("trip") for a in raw.get("alternates") or []]:
+        if isinstance(trip, dict):
+            legs.extend(l for l in trip.get("legs") or [] if isinstance(l, dict) and l.get("shape"))
+    if not legs or len(legs) > 6:
+        return
+
+    def edges(leg):
+        try:
+            req = dict(encoded_polyline=leg["shape"], costing=costing, shape_match="edge_walk",
+                       filters=dict(action="include", attributes=TRACE_ATTRIBUTES))
+            reply = poor.http.post_json(
+                TRACE, body=json.dumps(req),
+                headers={"Content-Type": "application/json", "User-Agent": USER_AGENT})
+            return reply.get("edges") or []
+        except Exception as error:
+            print("Route cleanup skipped: %s" % error)
+            return []
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        found = list(pool.map(edges, legs))
+    for leg, e in zip(legs, found):
+        try:
+            leg["maneuvers"] = poor.routefix.refine(leg.get("maneuvers") or [], e)
+        except Exception as error:
+            print("Route cleanup failed: %s" % error)
+
+
 def parse_trip(trip, locations, costing):
     X, Y, Man, ind = [], [], [], [0]
     for leg in trip.legs:
@@ -215,7 +255,7 @@ def parse_trip(trip, locations, costing):
         Man.extend([dict(
             x=float(x[m.begin_shape_index]),
             y=float(y[m.begin_shape_index]),
-            icon=ICONS.get(m.type, "flag"),
+            icon=m.get("_icon") or ICONS.get(m.type, "flag"),
             narrative=m.instruction,
             sign=dict(exit_branch=parse_exit(m, "exit_branch_elements"),
                       exit_name=parse_exit(m, "exit_name_elements"),
