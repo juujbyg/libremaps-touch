@@ -207,8 +207,11 @@ Item {
         } else {
             cam._offLat = cam._offLon = 0;
         }
+        // nobody sees the map (screen off, another app in front): no glide,
+        // no 30/s redraws, the map just jumps to each fix
+        if (!app.running) cam._offLat = cam._offLon = 0;
         positionMarker.updateUncertainty();
-        if (!ticker.running) {
+        if (app.running && !ticker.running) {
             cam._lastTick = now;
             ticker.start();
         }
@@ -256,7 +259,8 @@ Item {
             var d = _angleDiff(cam.bearing, want);
             // ignore jitter while standing
             if (cam._speed > 0.5 || Math.abs(d) > 20 || cam.snapped) {
-                cam.bearing = (cam.bearing + d * (1 - Math.exp(-frame / cam.bearingTau)) + 360) % 360;
+                var k = app.running ? 1 - Math.exp(-frame / cam.bearingTau) : 1;
+                cam.bearing = (cam.bearing + d * k + 360) % 360;
                 turning = Math.abs(d) > 0.5;
             }
         }
@@ -277,6 +281,8 @@ Item {
             map.setLayoutProperty(positionMarker.layers.moving, "icon-rotate", cam.bearing);
         }
 
+        // not visible: one update per fix is enough (see fix())
+        if (!app.running) ticker.stop();
         // settled and not moving: stop redrawing until the next fix
         var gliding = Math.abs(cam._offLat) > 2e-7 || Math.abs(cam._offLon) > 2e-7;
         if (cam._speed < 0.3 && !gliding && !turning)

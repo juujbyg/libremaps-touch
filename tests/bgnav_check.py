@@ -49,5 +49,11 @@ check("GPS stays on in the background when Prevent sleep applies",
 check("GPS updates are asked for again after leaving the front",
       "!_restart" in active and "_restart = true" in qml and "Qt.application" in qml)
 
+# with the screen off the 30/s car animation is wasted work (15% of a core measured
+# on the phone): one jump per fix instead
+cam = open(os.path.join(PKG, "qml", "DriveCamera.qml"), encoding="utf-8").read()
+check("the car animation stops while the app isn't visible",
+      "if (!app.running) ticker.stop();" in cam and "app.running && !ticker.running" in cam)
+
 print("all passed" if not fails else "%d failure(s)" % fails)
 sys.exit(1 if fails else 0)
