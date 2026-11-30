@@ -5,7 +5,7 @@
     <linearGradient id="cup" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="44"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#dfe2e8"/><stop offset="1" stop-color="#a9afba"/></linearGradient>
     <linearGradient id="needle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f5f8"/><stop offset=".5" stop-color="#b9bec8"/><stop offset="1" stop-color="#8d94a1"/></linearGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect width="128" height="128" fill="url(#bg)"/>
   <g fill="none" stroke="#f4a81d" stroke-linecap="butt" stroke-linejoin="round" opacity=".5">
     <path d="M0 88.86 L60 70 L128 92.1" stroke-width="5"/>
     <path d="M34.31 128 L58 62 L90.72 0" stroke-width="3.5"/>
