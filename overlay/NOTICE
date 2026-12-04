@@ -103,10 +103,12 @@ geomag and the World Magnetic Model data (share/*/poor/geomag, magnetic declinat
   Code by Christopher Weiss and Todd Dembrey, as packaged by Pure Maps from
   https://github.com/rinigus/geomag (its package metadata declares the GNU Lesser
   General Public License, LGPL; the source files carry no licence text of their own).
-  Data file model_data/WMM.COF is the World Magnetic Model WMM-2020 published by
-  NOAA's National Centers for Environmental Information and the British Geological
-  Survey (a work of the US Government, no copyright restriction). Its stated
-  validity ended at the close of 2024, so declinations are an estimate.
+  Data file model_data/WMM.COF is the World Magnetic Model WMM2025 (coefficients dated
+  2024-11-13, valid 2025 to 2029) published by NOAA's National Centers for
+  Environmental Information and the British Geological Survey (a work of the US
+  Government, no copyright restriction). Source:
+  https://www.ncei.noaa.gov/sites/default/files/2025-01/WMM2025COF.zip
+  After 2029 the model expires and declinations become an estimate.
 
 PicoTTS / SVOX Pico (the pico2wave program and usr/share/picotts language data, spoken directions)
   Copyright 2008-2009 SVOX AG, 2009 The Android Open Source Project
