@@ -22,7 +22,9 @@ mapbox-gl-qml (the MapboxMap QML plugin, lib/*/MapboxMap)
 MapLibre Native and MapLibre Native Qt (lib/*/libQMapLibre.so)
   https://github.com/maplibre/maplibre-native-qt
   The core library is under the BSD 2-Clause License, below. MapLibre Native
-  includes further third-party code; its licences are listed at
+  includes further third-party code, and libQMapLibre.so statically contains it:
+  among others the ICU library, SQLite and zlib, each under its own licence (ICU licence,
+  SQLite public domain, zlib licence). Their licences are listed at
   https://github.com/maplibre/maplibre-native/blob/main/LICENSES.core.md
 
 --- BSD 2-Clause License (MapLibre) ---
@@ -59,6 +61,59 @@ gpxpy (share/*/thirdparty/gpxpy)
   Copyright 2011 Tomo Krajina
   https://github.com/tkrajina/gpxpy
   Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+astral (share/*/poor/astral, a simplified copy used for sunrise and sunset)
+  Copyright 2009-2019 Simon Kennedy
+  https://github.com/sffjunkie/astral
+  Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+openlocationcode (share/*/poor/openlocationcode, Plus Codes)
+  Copyright Google
+  https://github.com/google/open-location-code
+  Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+flexpolyline (share/*/poor/flexpolyline, HERE flexible polyline encoding)
+  Copyright (C) 2019 HERE Europe B.V.
+  https://github.com/heremaps/flexible-polyline
+
+--- MIT License (flexpolyline) ---
+
+Copyright 2019 HERE Europe B.V
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+geomag and the World Magnetic Model data (share/*/poor/geomag, magnetic declination)
+  Code by Christopher Weiss and Todd Dembrey, as packaged by Pure Maps from
+  https://github.com/rinigus/geomag (its package metadata declares the GNU Lesser
+  General Public License, LGPL; the source files carry no licence text of their own).
+  Data file model_data/WMM.COF is the World Magnetic Model WMM-2020 published by
+  NOAA's National Centers for Environmental Information and the British Geological
+  Survey (a work of the US Government, no copyright restriction). Its stated
+  validity ended at the close of 2024, so declinations are an estimate.
+
+PicoTTS / SVOX Pico (the pico2wave program and usr/share/picotts language data, spoken directions)
+  Copyright 2008-2009 SVOX AG, 2009 The Android Open Source Project
+  https://android.googlesource.com/platform/external/svox/
+  Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+  The binary language files are described by the Debian packagers as claiming Apache-2.0
+  without published source, but as redistributable.
 
 Inter typeface (share/*/qml/fonts)
   Copyright The Inter Project Authors
